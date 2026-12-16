@@ -42,6 +42,7 @@ const error = Astro.url.searchParams.get('error');
         width: 0;
         height: 2px;
         background-color: #FF6B6B;
+        pointer-events: none;
         transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
       }
       .underline-input-group:focus-within::after {
@@ -179,8 +180,9 @@ const error = Astro.url.searchParams.get('error');
                 <button
                   type="button"
                   id="toggle-password"
-                  aria-label="Tampilkan atau sembunyikan kata sandi"
-                  class="text-gray-400 hover:text-gray-600 p-1 focus:outline-none transition-colors cursor-pointer select-none shrink-0"
+                  aria-label="Tampilkan kata sandi"
+                  aria-pressed="false"
+                  class="relative z-10 text-gray-400 hover:text-gray-700 p-1.5 -mr-1 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors cursor-pointer select-none shrink-0"
                 >
                   <svg id="eye-icon" class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -291,54 +293,47 @@ const error = Astro.url.searchParams.get('error');
     <!-- Client Script for Interactive Password Toggle & Modal -->
     <script>
       function setupLoginInteractions() {
-        const togglePasswordBtn = document.getElementById('toggle-password');
+        const loginForm = document.getElementById('login-form') as HTMLFormElement | null;
+        if (!loginForm) return;
 
-        const forgotBtn = document.getElementById('forgot-password-btn');
-        const forgotModal = document.getElementById('forgot-modal');
-        const closeModalBtn = document.getElementById('close-modal-btn');
-        const loginForm = document.getElementById('login-form');
-        const submitBtn = document.getElementById('submit-btn');
+        const togglePasswordBtn = loginForm.querySelector('#toggle-password') as HTMLButtonElement | null;
+        const pwd = loginForm.querySelector('#password') as HTMLInputElement | null;
+        const eye = loginForm.querySelector('#eye-icon');
+        const eyeOff = loginForm.querySelector('#eye-off-icon');
 
-        function togglePassword() {
-          const pwd = document.getElementById('password') as HTMLInputElement | null;
-          const eye = document.getElementById('eye-icon');
-          const eyeOff = document.getElementById('eye-off-icon');
-          if (!pwd || !eye || !eyeOff) return;
+        const forgotBtn = document.getElementById('forgot-password-btn') as HTMLButtonElement | null;
+        const forgotModal = document.getElementById('forgot-modal') as HTMLElement | null;
+        const closeModalBtn = document.getElementById('close-modal-btn') as HTMLButtonElement | null;
+        const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
 
-          const isPassword = pwd.type === 'password';
-          pwd.type = isPassword ? 'text' : 'password';
-          if (isPassword) {
-            eye.classList.add('hidden');
-            eyeOff.classList.remove('hidden');
-          } else {
-            eye.classList.remove('hidden');
-            eyeOff.classList.add('hidden');
-          }
+        if (togglePasswordBtn && pwd && eye && eyeOff) {
+          togglePasswordBtn.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const showPlain = pwd.type === 'password';
+            pwd.type = showPlain ? 'text' : 'password';
+            togglePasswordBtn.setAttribute('aria-pressed', String(showPlain));
+            togglePasswordBtn.setAttribute(
+              'aria-label',
+              showPlain ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'
+            );
+            eye.classList.toggle('hidden', showPlain);
+            eyeOff.classList.toggle('hidden', !showPlain);
+          };
         }
 
         function openModal() {
-          const modal = document.getElementById('forgot-modal');
-          if (modal) {
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            modal.style.display = 'flex';
-          }
+          if (!forgotModal) return;
+          forgotModal.classList.remove('hidden');
+          forgotModal.classList.add('flex');
+          forgotModal.style.display = 'flex';
         }
 
         function closeModal() {
-          const modal = document.getElementById('forgot-modal');
-          if (modal) {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            modal.style.display = 'none';
-          }
-        }
-
-        if (togglePasswordBtn) {
-          togglePasswordBtn.onclick = (e) => {
-            e.preventDefault();
-            togglePassword();
-          };
+          if (!forgotModal) return;
+          forgotModal.classList.add('hidden');
+          forgotModal.classList.remove('flex');
+          forgotModal.style.display = 'none';
         }
 
         if (forgotBtn) {
@@ -363,7 +358,7 @@ const error = Astro.url.searchParams.get('error');
           };
         }
 
-        if (loginForm && submitBtn) {
+        if (submitBtn) {
           loginForm.onsubmit = () => {
             submitBtn.setAttribute('disabled', 'true');
             submitBtn.classList.add('opacity-80', 'cursor-not-allowed');
@@ -377,64 +372,6 @@ const error = Astro.url.searchParams.get('error');
           };
         }
       }
-
-      // Event delegation fallback on document (active across ViewTransitions & dynamic renders)
-      document.addEventListener('click', (e) => {
-        const target = e.target as HTMLElement | null;
-        if (!target) return;
-
-        // Toggle Password
-        if (target.closest('#toggle-password')) {
-          e.preventDefault();
-          const pwd = document.getElementById('password') as HTMLInputElement | null;
-          const eye = document.getElementById('eye-icon');
-          const eyeOff = document.getElementById('eye-off-icon');
-          if (pwd && eye && eyeOff) {
-            const isPassword = pwd.type === 'password';
-            pwd.type = isPassword ? 'text' : 'password';
-            if (isPassword) {
-              eye.classList.add('hidden');
-              eyeOff.classList.remove('hidden');
-            } else {
-              eye.classList.remove('hidden');
-              eyeOff.classList.add('hidden');
-            }
-          }
-          return;
-        }
-
-        // Open Forgot Password
-        if (target.closest('#forgot-password-btn')) {
-          e.preventDefault();
-          const modal = document.getElementById('forgot-modal');
-          if (modal) {
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            modal.style.display = 'flex';
-          }
-          return;
-        }
-
-        // Close Forgot Password
-        if (target.closest('#close-modal-btn')) {
-          e.preventDefault();
-          const modal = document.getElementById('forgot-modal');
-          if (modal) {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            modal.style.display = 'none';
-          }
-          return;
-        }
-
-        // Click outside on modal backdrop
-        const modal = document.getElementById('forgot-modal');
-        if (modal && target === modal) {
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-          modal.style.display = 'none';
-        }
-      });
 
       // Escape key to close modal
       document.addEventListener('keydown', (e) => {
@@ -450,11 +387,7 @@ const error = Astro.url.searchParams.get('error');
 
       // Initialize on direct load and Astro client transitions
       document.addEventListener('astro:page-load', setupLoginInteractions);
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', setupLoginInteractions);
-      } else {
-        setupLoginInteractions();
-      }
+      setupLoginInteractions();
     </script>
   </body>
 </html>

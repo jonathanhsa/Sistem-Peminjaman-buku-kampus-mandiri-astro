@@ -1,0 +1,70 @@
+---
+import AdminLayout from '../../../components/layout/AdminLayout.astro';
+import { AccountManagement, type AccountRecord } from '../../../components/admin/AccountManagement';
+import { db, schema } from '../../../db';
+import { desc } from 'drizzle-orm';
+import { getCurrentUser } from '../../../lib/auth';
+
+const currentUser = await getCurrentUser(Astro.cookies);
+if (!currentUser) {
+  return Astro.redirect('/login');
+}
+if (currentUser.role !== 'admin') {
+  return Astro.redirect('/katalog');
+}
+
+const allUsers = await db
+  .select({
+    id: schema.users.id,
+    name: schema.users.name,
+    email: schema.users.email,
+    nim_nip: schema.users.nim_nip,
+    role: schema.users.role,
+    createdAt: schema.users.createdAt,
+  })
+  .from(schema.users)
+  .orderBy(desc(schema.users.createdAt))
+  .all();
+
+const allBorrowings = await db
+  .select({
+    userId: schema.borrowings.userId,
+    status: schema.borrowings.status,
+  })
+  .from(schema.borrowings)
+  .all();
+
+const ACTIVE_STATUSES = new Set(['pending', 'borrowed', 'overdue', 'return_pending']);
+const borrowingCounts = new Map<number, { active: number; total: number }>();
+
+for (const row of allBorrowings) {
+  const prev = borrowingCounts.get(row.userId) ?? { active: 0, total: 0 };
+  prev.total += 1;
+  if (ACTIVE_STATUSES.has(row.status)) {
+    prev.active += 1;
+  }
+  borrowingCounts.set(row.userId, prev);
+}
+
+const accountRecords: AccountRecord[] = allUsers.map((u) => {
+  const counts = borrowingCounts.get(u.id) ?? { active: 0, total: 0 };
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    nim_nip: u.nim_nip,
+    role: u.role,
+    createdAt: u.createdAt ?? null,
+    activeBorrowings: counts.active,
+    totalBorrowings: counts.total,
+  };
+});
+---
+
+<AdminLayout title="Manajemen Akun — SIPUSBA Admin" activeNav="akun">
+  <AccountManagement
+    client:load
+    initialUsers={accountRecords}
+    currentUserId={currentUser.id}
+  />
+</AdminLayout>

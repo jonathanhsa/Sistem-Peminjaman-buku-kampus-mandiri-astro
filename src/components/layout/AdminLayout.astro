@@ -9,7 +9,7 @@ import { calculateFine } from '../../lib/fine';
 
 interface Props {
   title?: string;
-  activeNav?: 'dashboard' | 'barang' | 'peminjaman' | 'verifikasi' | 'laporan' | 'test-barcode';
+  activeNav?: 'dashboard' | 'barang' | 'peminjaman' | 'verifikasi' | 'laporan' | 'akun' | 'test-barcode';
 }
 
 const { title = 'Dasbor Admin — SIPUSBA', activeNav = 'dashboard' } = Astro.props;
@@ -264,7 +264,25 @@ const totalNotifCount = adminNotifs.length;
             <span class="hidden lg:inline font-semibold">Laporan Sirkulasi</span>
           </a>
 
-          <!-- 6. Lembar Barcode -->
+          <!-- 6. Manajemen Akun -->
+          <a
+            href="/admin/akun"
+            class={`flex items-center gap-3.5 px-3 lg:px-3.5 py-3 rounded-xl text-xs font-bold transition-all group ${
+              activeNav === 'akun'
+                ? 'bg-primary-light text-primary shadow-xs'
+                : 'text-gray-500 hover:bg-primary-light/50 hover:text-primary'
+            }`}
+            title="Manajemen Akun"
+          >
+            <div class={`w-5 h-5 flex items-center justify-center shrink-0 ${activeNav === 'akun' ? 'text-primary' : 'text-gray-400 group-hover:text-primary'}`}>
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </div>
+            <span class="hidden lg:inline font-semibold">Manajemen Akun</span>
+          </a>
+
+          <!-- 7. Lembar Barcode -->
           <a
             href="/test-barcode"
             target="_blank"
@@ -507,6 +525,9 @@ const totalNotifCount = adminNotifs.length;
             </a>
             <a href="/admin/laporan" class={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold ${activeNav === 'laporan' ? 'bg-primary-light text-primary' : 'text-gray-600'}`}>
               Laporan Sirkulasi
+            </a>
+            <a href="/admin/akun" class={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold ${activeNav === 'akun' ? 'bg-primary-light text-primary' : 'text-gray-600'}`}>
+              Manajemen Akun
             </a>
             <a href="/test-barcode" target="_blank" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-gray-600">
               Lembar Barcode ↗

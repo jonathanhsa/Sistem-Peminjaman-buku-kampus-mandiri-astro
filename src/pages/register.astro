@@ -42,6 +42,7 @@ const error = Astro.url.searchParams.get('error');
         width: 0;
         height: 2px;
         background-color: #FF6B6B;
+        pointer-events: none;
         transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
       }
       .underline-input-group:focus-within::after {
@@ -222,8 +223,9 @@ const error = Astro.url.searchParams.get('error');
                 <button
                   type="button"
                   id="toggle-password"
-                  aria-label="Tampilkan atau sembunyikan kata sandi"
-                  class="text-gray-400 hover:text-gray-600 p-1 focus:outline-none transition-colors cursor-pointer select-none shrink-0"
+                  aria-label="Tampilkan kata sandi"
+                  aria-pressed="false"
+                  class="relative z-10 text-gray-400 hover:text-gray-700 p-1.5 -mr-1 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors cursor-pointer select-none shrink-0"
                 >
                   <svg id="eye-icon" class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -279,31 +281,32 @@ const error = Astro.url.searchParams.get('error');
     <!-- Client Script for Interactive Password Toggle & Submit State -->
     <script>
       function setupRegisterInteractions() {
-        const togglePasswordBtn = document.getElementById('toggle-password');
-        const registerForm = document.getElementById('register-form');
-        const submitBtn = document.getElementById('submit-btn');
+        const registerForm = document.getElementById('register-form') as HTMLFormElement | null;
+        if (!registerForm) return;
 
-        if (togglePasswordBtn) {
+        const togglePasswordBtn = registerForm.querySelector('#toggle-password') as HTMLButtonElement | null;
+        const pwd = registerForm.querySelector('#password') as HTMLInputElement | null;
+        const eye = registerForm.querySelector('#eye-icon');
+        const eyeOff = registerForm.querySelector('#eye-off-icon');
+        const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
+
+        if (togglePasswordBtn && pwd && eye && eyeOff) {
           togglePasswordBtn.onclick = (e) => {
             e.preventDefault();
-            const pwd = document.getElementById('password') as HTMLInputElement | null;
-            const eye = document.getElementById('eye-icon');
-            const eyeOff = document.getElementById('eye-off-icon');
-            if (!pwd || !eye || !eyeOff) return;
-
-            const isPassword = pwd.type === 'password';
-            pwd.type = isPassword ? 'text' : 'password';
-            if (isPassword) {
-              eye.classList.add('hidden');
-              eyeOff.classList.remove('hidden');
-            } else {
-              eye.classList.remove('hidden');
-              eyeOff.classList.add('hidden');
-            }
+            e.stopPropagation();
+            const showPlain = pwd.type === 'password';
+            pwd.type = showPlain ? 'text' : 'password';
+            togglePasswordBtn.setAttribute('aria-pressed', String(showPlain));
+            togglePasswordBtn.setAttribute(
+              'aria-label',
+              showPlain ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'
+            );
+            eye.classList.toggle('hidden', showPlain);
+            eyeOff.classList.toggle('hidden', !showPlain);
           };
         }
 
-        if (registerForm && submitBtn) {
+        if (submitBtn) {
           registerForm.onsubmit = () => {
             submitBtn.setAttribute('disabled', 'true');
             submitBtn.classList.add('opacity-80', 'cursor-not-allowed');
@@ -318,36 +321,8 @@ const error = Astro.url.searchParams.get('error');
         }
       }
 
-      // Event delegation fallback on document (bulletproof across ViewTransitions & dynamic DOM)
-      document.addEventListener('click', (e) => {
-        const target = e.target as HTMLElement | null;
-        if (!target) return;
-
-        if (target.closest('#toggle-password')) {
-          e.preventDefault();
-          const pwd = document.getElementById('password') as HTMLInputElement | null;
-          const eye = document.getElementById('eye-icon');
-          const eyeOff = document.getElementById('eye-off-icon');
-          if (pwd && eye && eyeOff) {
-            const isPassword = pwd.type === 'password';
-            pwd.type = isPassword ? 'text' : 'password';
-            if (isPassword) {
-              eye.classList.add('hidden');
-              eyeOff.classList.remove('hidden');
-            } else {
-              eye.classList.remove('hidden');
-              eyeOff.classList.add('hidden');
-            }
-          }
-        }
-      });
-
       document.addEventListener('astro:page-load', setupRegisterInteractions);
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', setupRegisterInteractions);
-      } else {
-        setupRegisterInteractions();
-      }
+      setupRegisterInteractions();
     </script>
   </body>
 </html>
