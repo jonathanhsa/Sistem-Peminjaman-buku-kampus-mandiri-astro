@@ -1,5 +1,11 @@
 import type { APIRoute } from 'astro';
-import { authenticateUser, createSession } from '../../../lib/auth';
+import {
+  authenticateUser,
+  createSession,
+  checkLoginRateLimit,
+  recordLoginFailure,
+  clearLoginRateLimit,
+} from '../../../lib/auth';
 
 export const POST: APIRoute = async ({ request, cookies }) => {
   try {
@@ -30,8 +36,28 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       });
     }
 
+    const rateLimit = await checkLoginRateLimit(request, identifier);
+    if (!rateLimit.allowed) {
+      const waitMins = Math.max(1, Math.ceil((rateLimit.retryAfterSeconds || 60) / 60));
+      const msg = `Terlalu banyak percobaan masuk. Silakan coba lagi dalam ${waitMins} menit.`;
+      if (!contentType.includes('application/json')) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: `/login?error=${encodeURIComponent(msg)}` },
+        });
+      }
+      return new Response(JSON.stringify({ error: msg }), {
+        status: 429,
+        headers: {
+          'Content-Type': 'application/json',
+          'Retry-After': String(rateLimit.retryAfterSeconds || 60),
+        },
+      });
+    }
+
     const authResult = await authenticateUser(identifier, password);
     if (authResult.error || !authResult.user) {
+      await recordLoginFailure(request, identifier);
       if (!contentType.includes('application/json')) {
         return new Response(null, {
           status: 302,
@@ -44,7 +70,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       });
     }
 
-    createSession(cookies, authResult.user);
+    await clearLoginRateLimit(request, identifier);
+    await createSession(cookies, authResult.user, request);
 
     const redirectUrl = authResult.user.role === 'admin' ? '/admin/dashboard' : '/katalog';
 
@@ -68,8 +95,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (error: any) {
-    return new Response(JSON.stringify({ error: error.message || 'Terjadi kesalahan server.' }), {
+  } catch (error) {
+    console.error('[auth/login] Unexpected error:', error);
+    return new Response(JSON.stringify({ error: 'Terjadi kesalahan server. Silakan coba beberapa saat lagi.' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });

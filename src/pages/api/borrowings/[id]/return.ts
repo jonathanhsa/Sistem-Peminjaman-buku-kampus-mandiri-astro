@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { db, schema } from '../../../../db';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getCurrentUser } from '../../../../lib/auth';
 import { calculateFine } from '../../../../lib/fine';
 
@@ -87,16 +87,30 @@ export const POST: APIRoute = async ({ params, request, cookies, redirect }) => 
 
   const finePaidAt = finalFine > 0 ? (borrowing.finePaidAt || returnDate) : borrowing.finePaidAt;
 
-  // 1. Update borrowing to returned
-  await db.update(schema.borrowings)
+  // 1. Atomic update borrowing to returned (prevents double-return stock inflation)
+  const updatedBorrowing = await db
+    .update(schema.borrowings)
     .set({
       status: 'returned',
       returnDate,
       fineAmount: finalFine,
       finePaidAt,
     })
-    .where(eq(schema.borrowings.id, id))
-    .run();
+    .where(
+      and(
+        eq(schema.borrowings.id, id),
+        inArray(schema.borrowings.status, ['borrowed', 'overdue', 'return_pending'])
+      )
+    )
+    .returning({ id: schema.borrowings.id })
+    .get();
+
+  if (!updatedBorrowing) {
+    return new Response(JSON.stringify({ error: 'Buku sudah dikembalikan atau diproses sebelumnya.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   // 2. Increase item stock by 1
   await db.update(schema.items)

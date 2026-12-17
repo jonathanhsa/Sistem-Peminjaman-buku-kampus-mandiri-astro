@@ -199,7 +199,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     }
 
     return jsonResponse({ error: 'Aksi massal tidak dikenali.' }, 400);
-  } catch (error: any) {
-    return jsonResponse({ error: error?.message || 'Gagal menjalankan aksi massal.' }, 500);
+  } catch (error) {
+    console.error('[users/bulk] Unexpected error:', error);
+    return jsonResponse({ error: 'Gagal menjalankan aksi massal.' }, 500);
   }
 };

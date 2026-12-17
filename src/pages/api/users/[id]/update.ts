@@ -134,10 +134,14 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
       });
 
     if (id === currentUser.id) {
-      createSession(cookies, {
-        ...updatedSafeUser,
-        password: '',
-      } as User);
+      await createSession(
+        cookies,
+        {
+          ...updatedSafeUser,
+          password: '',
+        } as User,
+        request
+      );
     }
 
     return jsonResponse(
@@ -148,7 +152,8 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
       },
       200
     );
-  } catch (error: any) {
-    return jsonResponse({ error: error?.message || 'Gagal memperbarui data akun.' }, 500);
+  } catch (error) {
+    console.error('[users/update] Unexpected error:', error);
+    return jsonResponse({ error: 'Gagal memperbarui data akun.' }, 500);
   }
 };

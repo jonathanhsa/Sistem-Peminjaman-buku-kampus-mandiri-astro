@@ -205,8 +205,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }),
       { status: 201, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (error: any) {
-    return new Response(JSON.stringify({ error: error.message || 'Gagal memproses peminjaman.' }), {
+  } catch (error) {
+    console.error('[borrowings/create] Unexpected error:', error);
+    return new Response(JSON.stringify({ error: 'Gagal memproses peminjaman. Silakan coba lagi.' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });

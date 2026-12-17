@@ -15,7 +15,12 @@ const record = await db
   .select({
     borrowing: schema.borrowings,
     item: schema.items,
-    borrower: schema.users,
+    borrower: {
+      id: schema.users.id,
+      name: schema.users.name,
+      nim_nip: schema.users.nim_nip,
+      email: schema.users.email,
+    },
   })
   .from(schema.borrowings)
   .innerJoin(schema.items, eq(schema.borrowings.itemId, schema.items.id))

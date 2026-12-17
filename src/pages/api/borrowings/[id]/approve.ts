@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { db, schema } from '../../../../db';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { getCurrentUser } from '../../../../lib/auth';
 import { calculateDueDate } from '../../../../lib/fine';
 
@@ -58,20 +58,46 @@ export const POST: APIRoute = async ({ params, request, cookies, redirect }) => 
 
   const dueDate = calculateDueDate(now, diffDays);
 
-  // Approve: update status to 'borrowed', set borrowDate & end-of-day dueDate, and decrease stock by 1
-  await db.update(schema.borrowings)
+  // Atomic stock reservation (prevents negative stock on concurrent approvals)
+  const reservedItem = await db
+    .update(schema.items)
+    .set({ stock: sql`stock - 1` })
+    .where(and(eq(schema.items.id, borrowing.itemId), gt(schema.items.stock, 0)))
+    .returning({ id: schema.items.id })
+    .get();
+
+  if (!reservedItem) {
+    return new Response(JSON.stringify({ error: 'Stok buku tidak mencukupi untuk disetujui.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  // Atomic state transition: only approve if still 'pending'
+  const updatedBorrowing = await db
+    .update(schema.borrowings)
     .set({
       status: 'borrowed',
       borrowDate,
       dueDate,
     })
-    .where(eq(schema.borrowings.id, id))
-    .run();
+    .where(and(eq(schema.borrowings.id, id), eq(schema.borrowings.status, 'pending')))
+    .returning({ id: schema.borrowings.id })
+    .get();
 
-  await db.update(schema.items)
-    .set({ stock: sql`stock - 1` })
-    .where(eq(schema.items.id, borrowing.itemId))
-    .run();
+  if (!updatedBorrowing) {
+    // Roll back stock reservation if another request already processed this borrowing
+    await db
+      .update(schema.items)
+      .set({ stock: sql`stock + 1` })
+      .where(eq(schema.items.id, borrowing.itemId))
+      .run();
+
+    return new Response(JSON.stringify({ error: 'Peminjaman sudah diproses sebelumnya.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   // Notify student
   await db.insert(schema.notifications)

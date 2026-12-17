@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { db, schema } from '../../../db';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { getCurrentUser } from '../../../lib/auth';
 import { calculateDueDate, calculateFine } from '../../../lib/fine';
 
@@ -78,17 +78,34 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       const diffDays = Math.max(1, Math.min(10, Math.round(diffTime / (24 * 60 * 60 * 1000)))) || 7;
       const dueDate = calculateDueDate(now, diffDays);
 
-      await db
-        .update(schema.borrowings)
-        .set({ status: 'borrowed', borrowDate: nowIso, dueDate })
-        .where(eq(schema.borrowings.id, b.id))
-        .run();
-
-      await db
+      const reservedItem = await db
         .update(schema.items)
         .set({ stock: sql`stock - 1` })
-        .where(eq(schema.items.id, b.itemId))
-        .run();
+        .where(and(eq(schema.items.id, b.itemId), gt(schema.items.stock, 0)))
+        .returning({ id: schema.items.id })
+        .get();
+
+      if (!reservedItem) {
+        skippedCount++;
+        continue;
+      }
+
+      const updatedBorrowing = await db
+        .update(schema.borrowings)
+        .set({ status: 'borrowed', borrowDate: nowIso, dueDate })
+        .where(and(eq(schema.borrowings.id, b.id), eq(schema.borrowings.status, 'pending')))
+        .returning({ id: schema.borrowings.id })
+        .get();
+
+      if (!updatedBorrowing) {
+        await db
+          .update(schema.items)
+          .set({ stock: sql`stock + 1` })
+          .where(eq(schema.items.id, b.itemId))
+          .run();
+        skippedCount++;
+        continue;
+      }
 
       await db
         .insert(schema.notifications)
@@ -136,14 +153,20 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
       const item = await db.select().from(schema.items).where(eq(schema.items.id, b.itemId)).get();
 
-      await db
+      const updatedBorrowing = await db
         .update(schema.borrowings)
         .set({
           status: 'rejected',
           notes: (b.notes ? b.notes + ' - ' : '') + '[DITOLAK PETUGAS]',
         })
-        .where(eq(schema.borrowings.id, b.id))
-        .run();
+        .where(and(eq(schema.borrowings.id, b.id), eq(schema.borrowings.status, 'pending')))
+        .returning({ id: schema.borrowings.id })
+        .get();
+
+      if (!updatedBorrowing) {
+        skippedCount++;
+        continue;
+      }
 
       await db
         .insert(schema.notifications)
@@ -197,7 +220,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
       const finePaidAt = finalFine > 0 ? b.finePaidAt || nowIso : b.finePaidAt;
 
-      await db
+      const updatedBorrowing = await db
         .update(schema.borrowings)
         .set({
           status: 'returned',
@@ -205,8 +228,19 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           fineAmount: finalFine,
           finePaidAt,
         })
-        .where(eq(schema.borrowings.id, b.id))
-        .run();
+        .where(
+          and(
+            eq(schema.borrowings.id, b.id),
+            inArray(schema.borrowings.status, ['borrowed', 'overdue', 'return_pending'])
+          )
+        )
+        .returning({ id: schema.borrowings.id })
+        .get();
+
+      if (!updatedBorrowing) {
+        skippedCount++;
+        continue;
+      }
 
       await db
         .update(schema.items)

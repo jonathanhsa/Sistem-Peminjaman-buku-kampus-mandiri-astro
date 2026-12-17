@@ -85,7 +85,8 @@ export const POST: APIRoute = async ({ params, cookies }) => {
       },
       200
     );
-  } catch (error: any) {
-    return jsonResponse({ error: error?.message || 'Gagal menghapus akun.' }, 500);
+  } catch (error) {
+    console.error('[users/delete] Unexpected error:', error);
+    return jsonResponse({ error: 'Gagal menghapus akun.' }, 500);
   }
 };

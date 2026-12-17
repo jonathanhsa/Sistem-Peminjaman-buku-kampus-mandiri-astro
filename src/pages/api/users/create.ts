@@ -106,7 +106,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       },
       201
     );
-  } catch (error: any) {
-    return jsonResponse({ error: error?.message || 'Gagal menambahkan akun baru.' }, 500);
+  } catch (error) {
+    console.error('[users/create] Unexpected error:', error);
+    return jsonResponse({ error: 'Gagal menambahkan akun baru.' }, 500);
   }
 };

@@ -83,7 +83,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       })
       .returning();
 
-    createSession(cookies, insertResult);
+    await createSession(cookies, insertResult, request);
 
     // Send welcome notification
     await db.insert(schema.notifications)
@@ -111,8 +111,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }),
       { status: 201, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (error: any) {
-    return new Response(JSON.stringify({ error: error.message || 'Gagal mendaftarkan akun.' }), {
+  } catch (error) {
+    console.error('[auth/register] Unexpected error:', error);
+    return new Response(JSON.stringify({ error: 'Gagal mendaftarkan akun. Silakan coba lagi.' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });
